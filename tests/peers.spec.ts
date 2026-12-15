@@ -68,3 +68,29 @@ test('Attendance review follows division, history, missing roster and keyboard s
   await page.goBack()
   await expect(card).toContainText('27.3%')
 })
+
+test('Peer tab refreshes a cached pre-peer snapshot and survives a stale retry',async({page})=>{
+  const errors:string[]=[]
+  page.on('pageerror',error=>errors.push(error.message))
+  let staleRetry=false
+  await page.route('**/data/dashboard.json*',async route=>{
+    const response=await route.fetch()
+    const data=await response.json()
+    if(staleRetry||!route.request().url().includes('refresh=')){
+      delete data.locales
+      delete data.sources.edge
+    }
+    await route.fulfill({response,json:data})
+  })
+  await page.goto('/?a=51105')
+  await page.getByRole('button',{name:'Peer Comparison'}).click()
+  await expect(page.locator('.peer-scroll tbody tr')).toHaveCount(8)
+  staleRetry=true
+  await page.goto('/?view=peers&division=052')
+  await expect(page.locator('.peer-warning')).toContainText('could not be refreshed')
+  await expect(page.locator('.peer-table')).toContainText('$18,771')
+  staleRetry=false
+  await page.getByRole('button',{name:'Retry'}).click()
+  await expect(page.locator('.peer-scroll tbody tr')).toHaveCount(8)
+  expect(errors).toEqual([])
+})

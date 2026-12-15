@@ -175,14 +175,29 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
 function Root() {
   const [result,setResult]=useState<{data:Dataset;geography:Boundary}>()
   const [failure,setFailure]=useState(false)
+  const [pending,setPending]=useState<View>(()=>nav.find(item=>item.key===new URLSearchParams(location.search).get('view'))?.key||'explore')
+  function navigateWhileLoading(view:View){
+    const url=new URL(location.href)
+    if(view==='explore')url.searchParams.delete('view')
+    else url.searchParams.set('view',view)
+    if(url.href!==location.href)history.pushState(null,'',url)
+    setPending(view)
+  }
   useEffect(()=>{
     const controller=new AbortController()
-    const load=(name:string)=>fetch(assets+name,{signal:controller.signal}).then(response=>{ if(!response.ok) throw new Error(`${name}: ${response.status}`); return response.json() })
-    Promise.all([load('dashboard.json'),load('virginia.geojson')]).then(([data,geography])=>setResult({data,geography})).catch(error=>{if(error.name!=='AbortError')setFailure(true)})
+    const load=(name:string)=>fetch(assets+name,{signal:controller.signal,cache:'no-cache'}).then(response=>{ if(!response.ok) throw new Error(`${name}: ${response.status}`); return response.json() })
+    async function loadDashboard():Promise<Dataset>{
+      const data:Dataset=await load('dashboard.json?v=peers-1')
+      if(Object.keys(data.locales??{}).length)return data
+      // A stale cache may still serve the pre-peer snapshot. Keep state figures if retry fails.
+      try{return await load('dashboard.json?refresh='+Date.now())}
+      catch(error){if(controller.signal.aborted)throw error;return data}
+    }
+    Promise.all([loadDashboard(),load('virginia.geojson')]).then(([data,geography])=>setResult({data,geography})).catch(error=>{if(error.name!=='AbortError')setFailure(true)})
     return ()=>controller.abort()
   },[])
   if (result) return <App {...result}/>
-  return <><Header view="explore" onNavigate={()=>{}}/><main className="shell page-intro"><h1>K–12 funding &amp; outcomes</h1><p role="status">{failure?'The dashboard data could not be loaded. Refresh to try again.':'Loading Virginia’s school data…'}</p></main></>
+  return <><Header view={pending} onNavigate={navigateWhileLoading}/><main className="shell page-intro"><h1>K–12 funding &amp; outcomes</h1><p role="status">{failure?'The dashboard data could not be loaded. Refresh to try again.':'Loading Virginia’s school data…'}</p></main></>
 }
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><Root/></React.StrictMode>)

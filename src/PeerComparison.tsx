@@ -90,7 +90,9 @@ export function PeerComparison({data,id,choose,share,live}:{data:Dataset;id?:str
         <div><p className="small-label">Division {target.id}</p><h2>{target.name}</h2></div>
         <a href="#roster">{peers.length?peers.length+' peers':'No peer group'} · Why these peers?</a>
       </div>
-      {reason&&<p className="peer-warning" role="status">{reason} Virginia figures remain available for reference.</p>}
+      {!Object.keys(data.locales??{}).length?
+        <p className="peer-warning" role="status">Peer matching data could not be refreshed. Division and Virginia figures are still available. <button className="secondary" onClick={()=>location.reload()}>Retry</button></p>:
+        reason&&<p className="peer-warning" role="status">{reason} Virginia figures remain available for reference.</p>}
       <table className="peer-table"><caption className="sr-only">Selected division, peer medians and official Virginia figures</caption>
         <thead><tr><th scope="col">Measure</th><th scope="col">Division</th><th scope="col">Peer median</th><th scope="col">Virginia</th><th scope="col">Gap from peers</th></tr></thead>
         <tbody>{results.map(({key,selected,state,median,gap,count})=><tr key={key}>
@@ -114,7 +116,7 @@ export function PeerComparison({data,id,choose,share,live}:{data:Dataset;id?:str
           <tbody>{peers.map((p,i)=><tr key={p.id}><th scope="row"><a href={data.divisions[p.id].url}>{p.name}</a></th><td>{p.locale}</td><td>{number.format(p.adm!)}</td><td>{poverty(p)}</td>{results.map(({key,observations})=><td key={key}>{value(key,observations[i])}</td>)}</tr>)}</tbody>
         </table></div>}
       <p>ADM means average daily membership. Poverty covers resident children ages 5–17 and differs from enrolled student disadvantage. The same roster applies to each metric. A median gives each reporting division equal weight and requires {rules.min} valid values. Virginia uses official statewide figures.</p>
-      <p><a href={data.sources.finance.url}>VDOE Table 15</a> · <a href={data.divisions[target.id].url}>Division profile</a> · <a href={data.divisions.VA.url}>Virginia profile</a> · <a href={data.sources.saipe.url}>Census SAIPE</a> · <a href={data.sources.edge.url}>NCES EDGE (ZIP)</a></p>
+      <p><a href={data.sources.finance.url}>VDOE Table 15</a> · <a href={data.divisions[target.id].url}>Division profile</a> · <a href={data.divisions.VA.url}>Virginia profile</a> · <a href={data.sources.saipe.url}>Census SAIPE</a>{data.sources.edge?.url&&<> · <a href={data.sources.edge.url}>NCES EDGE (ZIP)</a></>}</p>
     </section>
   </div>
 }
