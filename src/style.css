@@ -370,3 +370,26 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 @media(max-width:365px){
   .site-header nav {display:grid;grid-template-columns:1fr 1fr}
 }
+
+.benchmark-heading {flex-wrap:wrap}
+.mode-switch {display:flex;gap:3px;background:#e9efe6;border-radius:7px;padding:4px}
+.mode-switch button {background:transparent;font-size:13px;font-weight:580;padding:8px 12px;border-radius:5px}
+.mode-switch button[aria-pressed=true] {background:#173e3b;color:white}
+.benchmark-line {padding:0 18px 14px;font-size:14px}
+.benchmark-line p,.quadrants p {color:var(--muted);font-size:13px;margin-top:5px}
+.quadrants {padding:0 18px 17px}
+.quadrants table {table-layout:fixed;text-align:center;background:#f0f4ed;border-radius:8px}
+.quadrants caption {text-align:left;font-size:15px;font-weight:620;padding-bottom:8px}
+.quadrants th {font-size:13px;font-weight:540}
+.quadrants :is(th,td) {padding:6px}
+.quadrants td {font-size:19px;font-weight:620;border-left:1px solid var(--line)}
+.quadrants tr+tr,.quadrants tbody {border-top:1px solid var(--line)}
+.pairs small {white-space:nowrap;font-size:12px}
+@media(max-width:680px){
+  .mode-switch {width:100%}
+  .mode-switch button {padding:9px 6px;flex:auto;font-size:12px}
+  .benchmark-line,.quadrants {padding-inline:12px}
+  .pairs small {display:block}
+  .pairs th {overflow-wrap:anywhere}
+  .analysis .scatter {font-size:23px}
+}

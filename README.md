@@ -66,3 +66,11 @@ References include [SciPy Pearson inference](https://docs.scipy.org/doc/scipy/re
 Gaps use displayed precision and percentage points for rates. The comparison CSV appends Compared with, Signed gap and Gap unit. Higher spending is green as an amount only. Lower chronic absenteeism is favorable. ADM, poverty, fiscal capacity and raw credential counts have neutral gaps. Shared, unavailable and incomparable results have no numeric gap.
 
 Map pan uses native [pointer capture](https://developer.mozilla.org/en-US/docs/Web/API/Element/setPointerCapture) and a constrained SVG group following the [D3 zoom](https://d3js.org/d3-zoom) transform and click-distance patterns. This keeps React in control of buttons, touch behavior and county selection without wheel zoom. Zoom in to drag or use directional buttons. Reset restores the full state.
+
+## Difference from Virginia
+
+Correlation defaults to differences. Use ?view=correlation&mode=actual for raw axes or ?view=correlation&mode=delta for gaps. The two displays share a sample, physical scale spans and a regression line. Subtract Virginia operating dollars per pupil (statewide total divided by ADM) and its published outcome percentage from each division in the same period. These statewide benchmarks are independent of the selected scope. Absenteeism retains its original sign. Lower rates are favorable.
+
+Quadrants use strict comparisons before display rounding. A point on either benchmark counts once outside the quadrants. Published rates can already be rounded. Explore computes gaps at displayed precision, so a final digit may differ. The matched CSV preserves raw numeric values, benchmarks, gaps and categories. Missing benchmarks disable the difference view.
+
+Translation leaves Pearson correlation, slope and inference unchanged because each observation and its sample mean move by the same amount. The fitted line need not pass through the statewide benchmark. These comparisons cannot isolate the effect of spending. See [Illinois correlation notes](https://discovery.cs.illinois.edu/static/worksheets/m6/m6-02b_Outliers%20Impact%20on%20Correlation.pdf). The existing SVG uses [linear scaling](https://d3js.org/d3-scale/linear) and [reference lines](https://observablehq.com/plot/marks/rule) without new dependencies.

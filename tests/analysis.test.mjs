@@ -64,3 +64,42 @@ test('Bounded map transform, scaled coordinates, threshold and reset',()=>{
   assert.deepEqual(svgPoint({a:2,b:0,c:0,d:2,e:-10,f:-8},10,12),{x:10,y:16})
   assert.ok(isDrag(3,4)&&!isDrag(3,3))
 })
+
+import {benchmark,category,fitted,gap,axis} from '../src/benchmarks.ts'
+
+test('Statewide translations preserve all 18 samples and fits',()=>{
+  const family=analyses(data)
+  assert.equal(family.length,18)
+  for(const s of family){
+    const {rows,origin,counts}=benchmark(data,s)
+    assert.deepEqual(rows.map(r=>r.id),s.points.map(r=>r.id))
+    assert.equal(Object.values(counts).reduce((a,b)=>a+b),rows.length)
+    const fit=pearson(rows.map(p=>({x:p.dx,y:p.dy})))
+    for(const k of ['n','r','p','lo','hi','slope'])assert.ok(Math.abs(fit[k]-s.fit[k])<1e-10)
+    for(const p of rows){
+      assert.ok(Math.abs(fitted(s.fit,p.dx,origin)+origin.y-(s.fit.my+s.fit.slope*(p.x-s.fit.mx)))<1e-9)
+      assert.equal(p.dy,p.y-data.divisions.VA.observations[s.outcome][s.year].value)
+    }
+  }
+  const first=benchmark(data,family[0])
+  assert.deepEqual(Object.values(first.counts),[30,37,15,12,1])
+  assert.equal(first.origin.y,67)
+  assert.equal(Math.round(first.rows.find(p=>p.id==='029').dx),3486)
+  assert.equal(first.rows.find(p=>p.id==='052').dy,-1)
+  assert.equal(category(0,0),'On benchmark')
+  assert.equal(category(0,-1),'On benchmark')
+  assert.equal(gap(-0),'0 pp')
+  assert.equal(gap(-.004),'−0.0040 pp')
+  assert.ok(axis([7,7],7,7,0,100,10).ticks.includes(0))
+})
+
+test('No substitute for unavailable statewide values',()=>{
+  const d=structuredClone(data),s=analyses(d)[0]
+  d.divisions.VA.observations.reading['2025']={status:'suppressed'}
+  assert.equal(benchmark(d,s).origin,undefined)
+  delete d.divisions.VA
+  assert.equal(benchmark(d,s).rows[0].dy,undefined)
+  d.divisions.VA=data.divisions.VA
+  delete d.funding['2025'].VA
+  assert.equal(benchmark(d,s).rows[0].dx,undefined)
+})
