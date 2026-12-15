@@ -144,7 +144,7 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
             {place && <span className={index?'chip b':'chip a'}>{index?'B':'A'}</span>}<span>{place?.name||'Virginia'}</span>
             <Figure id={route.metric} record={selectedValues[index]} other={selectedValues[1-index]} against={index?a.name:b?.name||'Virginia'}/>
           </div>)}
-          <small>{metrics[route.metric].group==='Funding'?'Green means higher spending, red means lower spending.':route.metric==='attendance'?'Lower absenteeism is better.':'Arrows show numeric direction.'}</small>
+          <small>{metrics[route.metric].group==='Funding'?'Green means higher spending, red means lower spending.':route.metric==='attendance'?'Lower absenteeism is better.':'Differences are in parentheses.'}</small>
         </section>}
         <div className="explore-grid">
           <StateMap geography={geography} places={data.places} metric={route.metric} year={yearsCaption} data={mapData} scaleValues={scaleValues} activeA={route.a} activeB={route.b} picking={picking} onPick={id=>choose(id,picking?'b':'a')}/>

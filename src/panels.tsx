@@ -50,9 +50,9 @@ export function Snapshot({data, place, year, period, activeDivision, onCompare, 
 
 export function Figure({id,record,other,against}:{id:MetricId;record:RecordValue;other?:RecordValue;against?:string}){
   const {gap,tone,text,reason}=comparison(id,record,other)
-  return <span className={'cell-value '+(record.value===undefined?'cell-status':tone||'')}>
+  return <span className={record.value===undefined?'cell-value cell-status':'cell-value'}>
     <span>{valueText(id,record)}</span>
-    {gap!==undefined && <> <span className="delta"><span aria-hidden="true">({text}) {gap>0?'↑':gap<0?'↓':'='}</span>
+    {gap!==undefined && <> <span className={'delta '+tone}><span aria-hidden="true">({text})</span>
       <span className="sr-only">{gap===0?'Equal to':text.replace(' pp',' percentage points')+' versus'} {against}</span></span></>}
     {reason && <small>{reason}</small>}
   </span>
@@ -81,7 +81,7 @@ export function DetailTable({data, a, b, divisionA, divisionB, period}: {data:Da
 
   return <section className="panel comparison" id="comparison" aria-labelledby="comparison-heading">
     <div className="panel-heading"><div><p className="small-label">Data table</p><h2 id="comparison-heading">{b ? `${a?.name || 'Virginia'} and ${b.name}` : a ? `${a.name} by metric` : 'Virginia by metric'}</h2></div><button type="button" className="secondary export" onClick={exportRows}><Icon name="download" size={16}/> CSV</button></div>
-    {a && <p className="comparison-note">Each gap is relative to {b?'the other locality. Virginia is a reference only.':'the other column.'} <b className="gain">Green</b> marks more favorable rates or higher spending. <b className="loss">Red</b> marks less favorable rates or lower spending. Spending colors show amounts only. Arrows show numeric direction. pp = percentage points.</p>}
+    {a && <p className="comparison-note">Each gap is relative to {b?'the other locality. Virginia is a reference only.':'the other column.'} <b>Green</b> marks more favorable rates or higher spending. <b>Red</b> marks less favorable rates or lower spending. Spending colors show amounts only. pp = percentage points.</p>}
     <div className="table-frame"><table className="compare-table">
       <caption className="sr-only">Values, reporting units and Virginia benchmarks for selected localities</caption>
       <thead><tr><th scope="col">Measure</th><th scope="col"><span className="chip a">A</span>{a?.name || 'Virginia'}</th>{b && <><th scope="col"><span className="chip b">B</span>{b.name}</th></>}{a && <th scope="col">Virginia</th>}</tr></thead>

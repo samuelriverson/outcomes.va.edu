@@ -316,8 +316,8 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 .map-tools button {width:clamp(30px,9vw,40px);height:38px}
 .cell-value {font-variant-numeric:tabular-nums}
 .delta {display:inline-block;font-size:.88em;white-space:nowrap}
-.gain {color:#116443}
-.loss {color:#a43228}
+.delta.gain {color:#116443}
+.delta.loss {color:#a43228}
 .comparison-strip>small {max-width:160px;color:#384f47}
 .analysis h1 {font-size:clamp(30px,3vw,46px);max-width:900px;line-height:1.09;letter-spacing:-.045em}
 .analysis .toolbar {display:flex;flex-wrap:wrap}

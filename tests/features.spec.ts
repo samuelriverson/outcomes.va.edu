@@ -31,10 +31,19 @@ test('Correlation changes sample, restores matched periods and exports pairs',as
 test('active pair switches from Virginia to B',async({page})=>{
   await page.goto('/?a=51059')
   const row=page.locator('.metric-row').first()
-  await expect(row.locator('.delta')).toHaveCount(2)
-  await expect(row.locator('.gain')).toHaveCount(1)
-  await expect(row.locator('.loss')).toHaveCount(1)
+  async function checkColors(){
+    for(const area of [row,page.locator('.comparison-strip')]){
+      await expect(area.locator('.delta.gain')).toHaveCSS('color','rgb(17, 100, 67)')
+      await expect(area.locator('.delta.loss')).toHaveCSS('color','rgb(164, 50, 40)')
+      for(const primary of await area.locator('.cell-value > span:first-child').all()){
+        await expect(primary).toHaveCSS('color','rgb(23, 46, 46)')
+      }
+      await expect(area.locator('.delta > [aria-hidden]')).toHaveText([/^\([+−]\$[0-9,]+\)$/, /^\([+−]\$[0-9,]+\)$/])
+    }
+  }
+  await checkColors()
   await page.goto('/?a=51059&b=51105')
+  await checkColors()
   await expect(row.locator('td')).toHaveCount(3)
   await expect(row.locator('td').last().locator('.delta')).toHaveCount(0)
   const download=page.waitForEvent('download')
