@@ -7,15 +7,17 @@ import { StateMap, type Boundary } from './map'
 import { Figure, DetailTable, Methods, Scenario, Snapshot, Trends } from './panels'
 import { formatValue, getRecord, isFinance, labelYear, metricList, metrics, money, number, schoolYear, statusText, yearsFor, type Dataset, type MetricId, type Place } from './model'
 
-const Correlation=React.lazy(()=>import('./correlation'))
+import {PeerComparison} from './PeerComparison'
 
-type View = 'correlation' | 'explore' | 'scenarios' | 'methods'
-type Route = {mode?:string;outcome?:string;period?:string;scope?:string;view:View; a?:string; b?:string; da?:string; db?:string; metric:MetricId; year:string}
+type View = 'peers' | 'explore' | 'scenarios' | 'methods'
+type Route = {division?:string;view:View; a?:string; b?:string; da?:string; db?:string; metric:MetricId; year:string}
 const assets = import.meta.env.BASE_URL + 'data/'
-const nav = [{key:'explore',label:'Explore',icon:'map'},{key:'correlation',label:'Correlation',icon:'scatter'},{key:'scenarios',label:'Scenarios',icon:'sliders'},{key:'methods',label:'Data & methods',icon:'book'}] as const
+const nav = [{key:'explore',label:'Explore',icon:'map'},{key:'peers',label:'Peer Comparison',icon:'compare'},{key:'scenarios',label:'Scenarios',icon:'sliders'},{key:'methods',label:'Data & methods',icon:'book'}] as const
 
 function routeFromUrl(data: Dataset): Route {
   const query = new URLSearchParams(location.search)
+  const legacy=query.get('view')==='correlation'
+  if(legacy)query.set('view','peers')
   const find = (key: string) => data.places.find(place => place.id === query.get(key))
   const a = find('a'), b = find('b')
   const rawMetric=query.get('metric') || ''
@@ -23,7 +25,8 @@ function routeFromUrl(data: Dataset): Route {
   const years=yearsFor(data,metric)
   const view = nav.find(item=>item.key===query.get('view'))?.key || 'explore'
   const validDivision=(place:Place|undefined,key:string) => place?.additional?.find(id=>id===query.get(key))
-  return {view,mode:query.get('mode')==='actual'?'actual':query.has('mode')?'delta':undefined,outcome:query.get('outcome')||undefined,period:query.get('period')||undefined,scope:query.get('scope')||undefined,a:a?.id,b:a && a.id!==b?.id?b?.id:undefined,da:validDivision(a,'da'),db:validDivision(b,'db'),metric,year:years.find(y=>y===query.get('year')) || years[0] || '2025'}
+  const division=[query.get('division'),query.get('a')].find(id=>id&&/^\d{3}$/.test(id)&&data.funding['2025'][id]&&data.divisions[id])||undefined
+  return {view,division,a:a?.id,b:a && a.id!==b?.id?b?.id:undefined,da:validDivision(a,'da'),db:validDivision(b,'db'),metric,year:years.find(y=>y===query.get('year')) || years[0] || '2025'}
 }
 
 function Header({view, onNavigate}: {view:View;onNavigate:(view:View)=>void}) {
@@ -57,6 +60,14 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
   const scaleValues=useMemo(()=>Object.fromEntries(yearsFor(data,route.metric).flatMap(year=>data.places.map(place=>[`${year}-${place.id}`,getRecord(data,place,route.metric,year)]))),[data,route.metric])
 
   useEffect(()=>{
+    const url=new URL(location.href)
+    if(url.searchParams.get('view')==='correlation')url.searchParams.set('view','peers')
+    for(const key of ['outcome','scope','period','mode'])url.searchParams.delete(key)
+    if(route.division)url.searchParams.set('division',route.division)
+    else url.searchParams.delete('division')
+    if(url.href!==location.href)history.replaceState(null,'',url)
+  },[route])
+  useEffect(()=>{
     const restore=()=>{setRoute(routeFromUrl(data));setPicking(false);setLive('Saved view restored.')}
     window.addEventListener('popstate',restore)
     return ()=>window.removeEventListener('popstate',restore)
@@ -65,7 +76,7 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
   function change(update:Partial<Route>) {
     const next={...route,...update}
     const url=new URL(location.href)
-    for (const key of ['a','b','da','db','metric','year','view','outcome','period','scope','mode'] as const) {
+    for (const key of ['a','b','da','db','metric','year','view','division'] as const) {
       const value=next[key]
       if (value && !(key==='view'&&value==='explore') && !(key==='metric'&&value==='spending') && !(key==='year'&&value===financeBaseline&&next.metric==='spending')) url.searchParams.set(key,value)
       else url.searchParams.delete(key)
@@ -75,7 +86,7 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
   }
 
   function navigate(view:View) {
-    change({view})
+    change({view,division:view==='peers'&&route.view==='explore'&&a?route.da||a.division:route.division})
     setPicking(false)
     window.scrollTo(0,0)
   }
@@ -153,7 +164,7 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
         <DetailTable data={data} a={a} b={b} divisionA={route.da} divisionB={route.db} period={period}/>
         <Trends data={data} a={a} b={b} id={route.metric} divisionA={route.da} divisionB={route.db}/>
       </>}
-      {route.view==='correlation' && <React.Suspense fallback={<p role="status">Loading analysis…</p>}><Correlation data={data} route={route} change={change} selected={[route.da||a?.division,route.db||b?.division]} share={share} live={live} methods={()=>navigate('methods')}/></React.Suspense>}
+      {route.view==='peers' && <PeerComparison data={data} id={route.division||route.da||a?.division||route.db||b?.division} choose={division=>change({division})} share={share} live={live}/>}
       {route.view==='scenarios'  && <Scenario data={data} a={a} b={b}/>}
       {route.view==='methods' && <Methods data={data}/>}
     </main>

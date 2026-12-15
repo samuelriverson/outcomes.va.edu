@@ -4,6 +4,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from zipfile import ZipFile
 from io import BytesIO
+import csv
+from collections import defaultdict, Counter
 import json
 import hashlib
 import re
@@ -330,6 +332,47 @@ def write_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':'))+'\n', encoding='utf-8')
 
 
+def district_locales(divisions, finance):
+    """Join 2024-25 directory state IDs to the EDGE district LOCALE field."""
+    directory = defaultdict(list)
+    edge = defaultdict(list)
+    with ZipFile(CACHE/'ccd.zip') as archive:
+        rows = archive.read('ccd_lea_029_2425_w_1a_073025.csv').decode('latin1').splitlines()
+        for r in csv.DictReader(rows):
+            if r['ST'] == 'VA' and r['SCHOOL_YEAR'] == '2024-2025':
+                directory[r['ST_LEAID'].removeprefix('VA-')].append(r['LEAID'])
+    with ZipFile(CACHE/'edge.zip') as archive:
+        # Headerless TXT follows the accompanying DBF field order.
+        dbf = archive.read('Shapefiles_LEA/EDGE_GEOCODE_PUBLICLEA_2425.dbf')
+        fields = [dbf[i:i+11].strip(b'\0').decode() for i in range(32, 32*35, 32)]
+        rows = archive.read('EDGE_GEOCODE_PUBLICLEA_2425.TXT').decode('latin1').splitlines()
+        for line in rows:
+            row = dict(zip(fields, line.split('|')))
+            if row['STATE'] == 'VA' and row['SCHOOLYEAR'] == '2024-2025':
+                edge[row['LEAID']].append(row['LOCALE'])
+    ids = sorted(set(finance) - {'VA'})
+    frequencies = Counter(lea for key in ids for lea in directory[key])
+    matches, issues = {}, {}
+    for code in ids:
+        keys = directory[code]
+        if len(keys) != 1 or frequencies[keys[0]] != 1:
+            issues[code] = 'Missing or ambiguous CCD ID'
+            continue
+        lea = keys[0]
+        if divisions[code].get('leaId', lea) != lea:
+            issues[code] = 'Census ID conflict'
+            continue
+        locales = edge[lea]
+        if len(locales) != 1 or not re.fullmatch('[1-4][1-3]', locales[0]):
+            issues[code] = 'Missing, invalid or ambiguous EDGE locale'
+            continue
+        matches[code] = {'leaId':lea, 'code':locales[0]}
+    print('District locale coverage', len(matches), '/', len(ids), 'exceptions', issues)
+    if not matches:
+        raise ValueError('No verified district locales')
+    return matches, issues
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     funding, finance_names = {}, {}
@@ -352,11 +395,14 @@ def main():
         'lci': {'name':'Virginia House Appropriations · Composite Index','url':SOURCES['lci-house.pdf'],'coverage':'2024–26 and 2026–28 biennial index comparison, appendix'},
     }
     write_json(OUT/'virginia.geojson', geometry)
-    write_json(OUT/'dashboard.json', {'places':places,'funding':funding,'financeNames':finance_names,'divisions':divisions,'sources':sources,'weights':weights})
+    locales, issues = district_locales(divisions, funding['2025'])
+    sources['edge'] = {'name':'NCES EDGE Public School District File','coverage':'2024–25 district locale','url':SOURCES['edge.zip']}
+    sources['ccd'] = {'name':'NCES CCD district directory','coverage':'2024–25 state and federal division IDs','url':SOURCES['ccd.zip']}
+    write_json(OUT/'dashboard.json', {'places':places,'funding':funding,'financeNames':finance_names,'divisions':divisions,'sources':sources,'weights':weights,'locales':locales})
     assets = []
     for name,url in SOURCES.items():
         path = CACHE/name
-        if path.exists() and name in ('county.zip','state.html','index.html','saipe.html','lci-house.pdf',*(f'finance-{y}.pdf' for y in YEARS)):
+        if path.exists() and name in ('edge.zip','ccd.zip','county.zip','state.html','index.html','saipe.html','lci-house.pdf',*(f'finance-{y}.pdf' for y in YEARS)):
             assets.append({'cacheFile': name, 'url':url,'sha256':hashlib.sha256(path.read_bytes()).hexdigest()})
     poverty_file = CACHE/'saipe-0.asset'
     assets.append({'cacheFile':poverty_file.name,'url':'https://www2.census.gov/programs-surveys/saipe/datasets/2024/2024-school-districts/sd24-va.txt','sha256':hashlib.sha256(poverty_file.read_bytes()).hexdigest()})
@@ -366,7 +412,7 @@ def main():
             for year, record in records.items():
                 slot = counts.setdefault(metric,{}).setdefault(year,{'available':0,'suppressed':0,'unavailable':0,'not applicable':0})
                 slot['available' if 'value' in record else record.get('status', 'unavailable')] += 1
-    write_json(OUT/'manifest.json', {'assets':assets,'fundingUnits':{year:len(rows)-1 for year,rows in funding.items()},'places':len(places),'profiles':sum(bool(d.get('url')) for code,d in divisions.items() if code!='VA'),'recordsByMeasure':counts,'scenarioMatchedUnits':len(weights)})
+    write_json(OUT/'manifest.json', {'assets':assets,'localeMatched':len(locales),'localeIssues':issues,'fundingUnits':{year:len(rows)-1 for year,rows in funding.items()},'places':len(places),'profiles':sum(bool(d.get('url')) for code,d in divisions.items() if code!='VA'),'recordsByMeasure':counts,'scenarioMatchedUnits':len(weights)})
     print('Coverage:', json.dumps(counts), 'scenario units:', len(weights), flush=True)
 
 

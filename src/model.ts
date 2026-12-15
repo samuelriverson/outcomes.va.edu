@@ -10,6 +10,7 @@ export type Dataset = {
   divisions: Record<string, Division>;
   financeNames: Record<string, string>;
   sources: Record<string, { name: string; url: string; coverage: string }>;
+  locales?: Record<string,{leaId:string;code:string}>;
   weights?: Record<string, { enrollment: number; poverty: number; children: number }>;
 }
 

@@ -1,3 +1,5 @@
+import {coverage,rules} from './peers'
+import {PeerRules} from './PeerComparison'
 import { useState } from 'react'
 import { Icon, downloadCsv } from './controls'
 import { allocate, comparison, financeKey, formatValue, getRecord, isFinance, labelYear, metricList, metrics, money, number, stateAmount, statusText, type Dataset, type Funding, type MetricId, type Place, type RecordValue } from './model'
@@ -161,6 +163,7 @@ export function Scenario({data,a,b}: {data:Dataset;a?:Place;b?:Place}) {
 }
 
 export function Methods({data}: {data:Dataset}) {
+  const peers=coverage(data)
   const lci={name:'Virginia education budget · Standards of Quality and At-Risk Add-On',url:'https://budget.lis.virginia.gov/item/2026/2/HB30/Chapter/1/125/',coverage:'Enacted FY 2027–28 budget'}
   return <div className="methods">
     <div className="page-intro"><p className="eyebrow"><span/> Documentation</p><h1>Data & methods</h1><p>Sources, definitions and the choices behind each comparison.</p></div>
@@ -172,13 +175,11 @@ export function Methods({data}: {data:Dataset}) {
         <dt>Statewide benchmark</dt><dd>Use the published statewide figure where present. The poverty benchmark combines the successfully matched Census district counts. The population counted for college enrollment is limited to eligible diploma recipients.</dd>
         <dt>Scenario</dt><dd>Weights are applied to one hypothetical state increment. Whole-dollar results use largest remainders to reconcile to the scenario budget. The need-weighted rule uses Census poverty as an illustrative input.</dd>
       </dl></section></div>
-    <section className="panel method-panel"><h2>Spending and outcomes</h2>
-      <dl><dt>What is compared?</dt><dd>Grade 3 reading in the latest matched county year is the primary early literacy indicator. Other views are exploratory. Each reporting division contributes one point. The county view uses primary systems, including joint divisions. The statewide view adds independent systems and separately reporting towns. Missing, suppressed, invalid and unmatched records are excluded. CTE counts depend on system size.</dd>
-      <dt>How are differences calculated?</dt><dd>Subtract Virginia’s operating dollars per pupil (statewide operating total divided by ADM) and published rate for the same year from each division’s values. Rate gaps use percentage points. The four groups use unrounded input differences. Exact ties on either benchmark count once and can reflect source rounding. Explore uses displayed precision. Both chart views use the same fit and tests. The statewide benchmark can differ from the equal-weight division average.</dd>
-      <dt>How is the relationship measured?</dt><dd>Pair nominal operating spending per pupil with rates from the school year ending in the same fiscal year. College entry follows eligible graduates for 16 months. Pearson r divides centered cross-products by the geometric mean of the two centered sums of squares. The line is a least-squares fit. A negative association with absenteeism means higher spending coincides with lower absence rates.</dd>
-      <dt>When is a result significant?</dt><dd>Test zero population correlation using two tails of Student’s t at r × √((n − 2)/(1 − r²)), with n − 2 degrees of freedom. Use raw p below 0.05 for the primary question. For exploration, Holm adjusts across all valid outcome, period and geography combinations including the primary test. Sort p-values ascending, multiply by the remaining test count and take the running maximum capped at one. Individual 95% intervals use tanh(atanh(r) ± 1.96/√(n − 3)).</dd>
-      <dt>What could affect interpretation?</dt><dd>These data approach full coverage. Model-based tests assume independent divisions and approximate bivariate normality. Geography, outliers, small systems, poverty, regional costs, compensatory aid, missing results and rounded test scores without test denominators complicate inference. Annual spending cannot capture cumulative investment. Significance alone says little about practical importance.</dd></dl>
-    </section>
+    <section className="panel method-panel"><h2>Peer Comparison</h2><dl>
+      <dt>Which divisions qualify?</dt><dd><PeerRules/>Rank by |log₂(peer ADM ÷ target ADM)| + |poverty gap in percentage points| ÷ {rules.poverty}, lowest first. Break ties by division ID. These are project rules. {peers.joined} of {peers.units.length} divisions matched NCES and {peers.matched} qualified for a group.</dd>
+      <dt>What is matched?</dt><dd>FY 2025 Table 15 annual operating spending and end-of-year ADM, 2024–25 VDOE all-student outcomes and 2024 Census SAIPE poverty among resident children ages 5–17. This measure differs from enrolled student disadvantage. The NCES CCD directory links Virginia division IDs to 2024–25 EDGE district locales. Joint divisions count once.</dd>
+      <dt>How are gaps calculated?</dt><dd>Subtract the equal-weight peer median from the selected value before rounding. Keep the same roster across measures. At least {rules.min} usable values are required for each median. Missing and suppressed values stay out. Virginia is an independent statewide reference. Gaps flag areas to review.</dd>
+    </dl></section>
     <section className="panel method-panel evidence"><h2>What funding comparisons can tell us</h2><p>Differences in funding and outcomes help identify places for closer review. Local fiscal capacity, enrollment and student need influence those differences. A credible estimate of funding’s effect requires a separate study of an actual policy change and enough follow-up.</p><div className="evidence-links"><a href="https://jlarc.virginia.gov/landing-2023-virginias-k-12-funding-formula.asp">Virginia funding formula study <Icon name="external" size={14}/></a><a href="https://www.nationalacademies.org/read/25389/chapter/2">Educational outcome measures <Icon name="external" size={14}/></a><a href="https://www.aeaweb.org/articles?id=10.1257/app.20220279">School spending evidence <Icon name="external" size={14}/></a></div></section>
     <section className="panel method-panel evidence"><details><summary><strong>Metric definitions</strong></summary><dl className="dictionary">{metricList.map(metric=><div key={metric.id}><dt>{metric.label}</dt><dd>{metric.definition}</dd></div>)}</dl></details></section>
   </div>

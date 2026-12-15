@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / '.data-cache'
 PROFILE = 'https://schoolquality.virginia.gov'
 SOURCES = {
+    'edge.zip': 'https://nces.ed.gov/programs/edge/data/EDGE_GEOCODE_PUBLICLEA_2425.zip',
+    'ccd.zip': 'https://nces.ed.gov/ccd/Data/zip/ccd_lea_029_2425_w_1a_073025.zip',
     'county.zip': 'https://www2.census.gov/geo/tiger/GENZ2025/shp/cb_2025_us_county_500k.zip',
     'county2024.zip': 'https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_county_500k.zip',
     'county-atlas.json': 'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/counties-10m.json',
