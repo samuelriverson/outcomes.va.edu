@@ -7,6 +7,7 @@ const paths = {
   chevron: <path d="m6 9 6 6 6-6"/>,
   arrow: <><path d="M5 12h13"/><path d="m13 7 5 5-5 5"/></>,
   external: <><path d="M7 17 17 7M8 7h9v9"/></>,
+  scatter: <><path d='M3 3v18h18M6 16l14-11'/><circle cx='8' cy='9' r='1'/><circle cx='17' cy='14' r='1'/></>,
   map: <path d="m3 5 6-2 6 2 6-2v15l-6 2-6-2-6 2zM9 3v15m6-13v15"/>,
   sliders: <><path d="M5 4v5m0 4v7M12 4v9m0 4v3M19 4v2m0 4v10M3 9h4m3 8h4m3-11h4"/></>,
   book: <><path d="M4 5a3 3 0 0 1 3-3h13v19H7a3 3 0 0 1 0-6h13M4 5v13M8 7h8m-8 4h6"/></>,

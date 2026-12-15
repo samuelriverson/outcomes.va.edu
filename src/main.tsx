@@ -4,13 +4,15 @@ import '@fontsource-variable/ibm-plex-sans'
 import './style.css'
 import { Icon, PlacePicker } from './controls'
 import { StateMap, type Boundary } from './map'
-import { DetailTable, Methods, Scenario, Snapshot, Trends } from './panels'
-import { difference, formatValue, getRecord, isFinance, labelYear, metricList, metrics, money, number, schoolYear, statusText, yearsFor, type Dataset, type MetricId, type Place } from './model'
+import { Figure, DetailTable, Methods, Scenario, Snapshot, Trends } from './panels'
+import { formatValue, getRecord, isFinance, labelYear, metricList, metrics, money, number, schoolYear, statusText, yearsFor, type Dataset, type MetricId, type Place } from './model'
 
-type View = 'explore' | 'scenarios' | 'methods'
-type Route = {view:View; a?:string; b?:string; da?:string; db?:string; metric:MetricId; year:string}
+const Correlation=React.lazy(()=>import('./correlation'))
+
+type View = 'correlation' | 'explore' | 'scenarios' | 'methods'
+type Route = {outcome?:string;period?:string;scope?:string;view:View; a?:string; b?:string; da?:string; db?:string; metric:MetricId; year:string}
 const assets = import.meta.env.BASE_URL + 'data/'
-const nav = [{key:'explore',label:'Explore',icon:'map'},{key:'scenarios',label:'Scenarios',icon:'sliders'},{key:'methods',label:'Data & methods',icon:'book'}] as const
+const nav = [{key:'explore',label:'Explore',icon:'map'},{key:'correlation',label:'Correlation',icon:'scatter'},{key:'scenarios',label:'Scenarios',icon:'sliders'},{key:'methods',label:'Data & methods',icon:'book'}] as const
 
 function routeFromUrl(data: Dataset): Route {
   const query = new URLSearchParams(location.search)
@@ -21,7 +23,7 @@ function routeFromUrl(data: Dataset): Route {
   const years=yearsFor(data,metric)
   const view = nav.find(item=>item.key===query.get('view'))?.key || 'explore'
   const validDivision=(place:Place|undefined,key:string) => place?.additional?.find(id=>id===query.get(key))
-  return {view,a:a?.id,b:a && a.id!==b?.id?b?.id:undefined,da:validDivision(a,'da'),db:validDivision(b,'db'),metric,year:years.find(y=>y===query.get('year')) || years[0] || '2025'}
+  return {view,outcome:query.get('outcome')||undefined,period:query.get('period')||undefined,scope:query.get('scope')||undefined,a:a?.id,b:a && a.id!==b?.id?b?.id:undefined,da:validDivision(a,'da'),db:validDivision(b,'db'),metric,year:years.find(y=>y===query.get('year')) || years[0] || '2025'}
 }
 
 function Header({view, onNavigate}: {view:View;onNavigate:(view:View)=>void}) {
@@ -63,7 +65,7 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
   function change(update:Partial<Route>) {
     const next={...route,...update}
     const url=new URL(location.href)
-    for (const key of ['a','b','da','db','metric','year','view'] as const) {
+    for (const key of ['a','b','da','db','metric','year','view','outcome','period','scope'] as const) {
       const value=next[key]
       if (value && !(key==='view'&&value==='explore') && !(key==='metric'&&value==='spending') && !(key==='year'&&value===financeBaseline&&next.metric==='spending')) url.searchParams.set(key,value)
       else url.searchParams.delete(key)
@@ -112,7 +114,7 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
     {label:'Postsecondary enrollment',value:statePost.value!==undefined?`${number.format(statePost.value)}%`:'—',detail:`${schoolYear(statePost.year)} cohort · 16 months`},
   ]
   const yearsCaption = labelYear(route.metric,route.year)
-  const selectedValues = a && b ? [mapData[a.id],mapData[b.id]] as const : undefined
+  const selectedValues = a ? [mapData[a.id],b?mapData[b.id]:getRecord(data,undefined,route.metric,route.year)] as const : undefined
 
   return <>
     <a className="skip-link" href="#main-content">Skip to dashboard</a>
@@ -136,12 +138,13 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
         {live.startsWith('Choose') && <p className="selection-message">{live}</p>}
         <div className="sr-only" role="status" aria-live="polite">{live}</div>
         {(a?.additional||b?.additional)&&<div className="service-choices">{([['da',a,route.da],['db',b,route.db]] as const).flatMap(([key,place,value])=>place?.additional ? [<label key={key}>{place.name} school division <select value={value||''} onChange={e=>change({[key]:e.target.value||undefined})}><option value="">{data.divisions[place.division]?.name}</option>{place.additional.map(id=><option value={id} key={id}>{data.divisions[id]?.name}</option>)}</select></label>] : [])}</div>}
-        {a && b && selectedValues && <section className="comparison-strip" aria-label="Selected map metric comparison">
+        {a && selectedValues && <section className="comparison-strip" aria-label="Selected map metric comparison">
           <span>{metrics[route.metric].label}<small>{yearsCaption}</small></span>
-          {([a,b] as const).map((place,index)=>{const result=selectedValues[index];return <div key={place.id}>
-            <span className={`chip ${index ? 'b' : 'a'}`}>{index ? 'B' : 'A'}</span><span>{place.name}</span><strong>{result.value===undefined?statusText[result.status]:formatValue(route.metric,result.value)}</strong>
-          </div>})}
-          <div className="strip-gap"><span>Difference (B − A)</span><strong>{difference(route.metric,...selectedValues)}</strong></div>
+          {([a,b] as const).map((place,index)=><div key={index}>
+            {place && <span className={index?'chip b':'chip a'}>{index?'B':'A'}</span>}<span>{place?.name||'Virginia'}</span>
+            <Figure id={route.metric} record={selectedValues[index]} other={selectedValues[1-index]} against={index?a.name:b?.name||'Virginia'}/>
+          </div>)}
+          <small>{metrics[route.metric].group==='Funding'?'Green means higher spending, red means lower spending.':route.metric==='attendance'?'Lower absenteeism is better.':'Arrows show numeric direction.'}</small>
         </section>}
         <div className="explore-grid">
           <StateMap geography={geography} places={data.places} metric={route.metric} year={yearsCaption} data={mapData} scaleValues={scaleValues} activeA={route.a} activeB={route.b} picking={picking} onPick={id=>choose(id,picking?'b':'a')}/>
@@ -150,7 +153,8 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
         <DetailTable data={data} a={a} b={b} divisionA={route.da} divisionB={route.db} period={period}/>
         <Trends data={data} a={a} b={b} id={route.metric} divisionA={route.da} divisionB={route.db}/>
       </>}
-      {route.view==='scenarios' && <Scenario data={data} a={a} b={b}/>}
+      {route.view==='correlation' && <React.Suspense fallback={<p role="status">Loading analysis…</p>}><Correlation data={data} route={route} change={change} selected={[route.da||a?.division,route.db||b?.division]} share={share} live={live} methods={()=>navigate('methods')}/></React.Suspense>}
+      {route.view==='scenarios'  && <Scenario data={data} a={a} b={b}/>}
       {route.view==='methods' && <Methods data={data}/>}
     </main>
     <footer className="site-footer"><span>Virginia Education Data <span className="footer-sep">/</span> Independent public-data project</span><button type="button" onClick={()=>navigate('methods')}>Sources & definitions <Icon name="arrow" size={15}/></button></footer>

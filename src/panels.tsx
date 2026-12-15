@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Icon, downloadCsv } from './controls'
-import { allocate, difference, financeKey, formatValue, getRecord, isFinance, labelYear, metricList, metrics, money, number, stateAmount, statusText, type Dataset, type Funding, type MetricId, type Place, type RecordValue } from './model'
+import { allocate, comparison, financeKey, formatValue, getRecord, isFinance, labelYear, metricList, metrics, money, number, stateAmount, statusText, type Dataset, type Funding, type MetricId, type Place, type RecordValue } from './model'
 
 export function FundingMix({funding}: {funding: Funding}) {
   const slices = [{label:'Local', value:funding.local, color:'#40887d'}, {label:'State',value:stateAmount(funding),color:'#7ab4a4'}, {label:'Federal',value:funding.federal,color:'#c5a366'}]
@@ -48,49 +48,57 @@ export function Snapshot({data, place, year, period, activeDivision, onCompare, 
   </aside>
 }
 
+export function Figure({id,record,other,against}:{id:MetricId;record:RecordValue;other?:RecordValue;against?:string}){
+  const {gap,tone,text,reason}=comparison(id,record,other)
+  return <span className={'cell-value '+(record.value===undefined?'cell-status':tone||'')}>
+    <span>{valueText(id,record)}</span>
+    {gap!==undefined && <> <span className="delta"><span aria-hidden="true">({text}) {gap>0?'↑':gap<0?'↓':'='}</span>
+      <span className="sr-only">{gap===0?'Equal to':text.replace(' pp',' percentage points')+' versus'} {against}</span></span></>}
+    {reason && <small>{reason}</small>}
+  </span>
+}
+
 export function DetailTable({data, a, b, divisionA, divisionB, period}: {data:Dataset; a?:Place; b?:Place; divisionA?:string; divisionB?:string; period:(id:MetricId)=>string}) {
   const rows = metricList.filter(metric => metric.id!=='lci' || Object.values(data.divisions).some(div => div.observations.lci))
   const rowData = (id: MetricId) => {
     const y=period(id)
     return [getRecord(data,a,id,y,divisionA), getRecord(data,b,id,y,divisionB), getRecord(data,undefined,id,y)] as const
   }
-  const summary = b && a ? ['spending','graduation','reading','math','postsecondary'].flatMap(item => {
-    const id=item as MetricId
-    const [left,right]=rowData(id)
-    const gap=difference(id,left,right)
-    return gap==='—' || gap==='Shared result' ? [] : [`${metrics[id].label} ${gap}`]
-  }).slice(0,2) : []
-
   function exportRows() {
     downloadCsv('virginia-k12-comparison.csv', [
-      ['Metric','Period','Locality','Reporting unit','Value','Status','Numerator','Denominator','Source'],
+      ['Metric','Period','Locality','Reporting unit','Value','Status','Numerator','Denominator','Source','Compared with','Signed gap','Gap unit'],
       ...rows.flatMap(({id,source,label}) => {
         const [left,right,state]=rowData(id)
         const entries = [{place:a?.name||'Virginia',value:left}, ...(b ? [{place:b.name,value:right}] : []), ...(a ? [{place:'Virginia',value:state}] : [])]
-        return entries.map(entry => [label,labelYear(id,entry.value.year),entry.place,entry.value.name,entry.value.value,entry.value.status,entry.value.numerator,entry.value.denominator,data.sources[source]?.url])
+        return entries.map((entry,i) => {
+          const base=a && i<2?entries[1-i]:undefined
+          const gap=comparison(id,entry.value,base?.value).gap
+          return [label,labelYear(id,entry.value.year),entry.place,entry.value.name,entry.value.value,entry.value.status,entry.value.numerator,entry.value.denominator,data.sources[source]?.url,base?.place,gap,gap===undefined?'':metrics[id].format==='percent'?'percentage points':metrics[id].format]
+        })
       }),
     ])
   }
 
   return <section className="panel comparison" id="comparison" aria-labelledby="comparison-heading">
     <div className="panel-heading"><div><p className="small-label">Data table</p><h2 id="comparison-heading">{b ? `${a?.name || 'Virginia'} and ${b.name}` : a ? `${a.name} by metric` : 'Virginia by metric'}</h2></div><button type="button" className="secondary export" onClick={exportRows}><Icon name="download" size={16}/> CSV</button></div>
-    {summary.length>0 && <p className="comparison-note">{b?.name} compared with {a?.name}: {summary.join(' · ')}</p>}
+    {a && <p className="comparison-note">Each gap is relative to {b?'the other locality. Virginia is a reference only.':'the other column.'} <b className="gain">Green</b> marks more favorable rates or higher spending. <b className="loss">Red</b> marks less favorable rates or lower spending. Spending colors show amounts only. Arrows show numeric direction. pp = percentage points.</p>}
     <div className="table-frame"><table className="compare-table">
       <caption className="sr-only">Values, reporting units and Virginia benchmarks for selected localities</caption>
-      <thead><tr><th scope="col">Measure</th><th scope="col"><span className="chip a">A</span>{a?.name || 'Virginia'}</th>{b && <><th scope="col"><span className="chip b">B</span>{b.name}</th><th scope="col">Difference (B − A)</th></>}{a && <th scope="col">Virginia</th>}</tr></thead>
+      <thead><tr><th scope="col">Measure</th><th scope="col"><span className="chip a">A</span>{a?.name || 'Virginia'}</th>{b && <><th scope="col"><span className="chip b">B</span>{b.name}</th></>}{a && <th scope="col">Virginia</th>}</tr></thead>
       {(['Funding','Student outcomes','Student context'] as const).map(group => <tbody key={group}>
-        <tr className="table-group"><th scope="rowgroup" colSpan={2 + (b?2:0) + (a?1:0)}>{group}</th></tr>
+        <tr className="table-group"><th scope="rowgroup" colSpan={2 + (b?1:0) + (a?1:0)}>{group}</th></tr>
         {rows.filter(row => row.group===group).map(({id,label,source}) => {
           const [left,right,state] = rowData(id)
-          const shared = Boolean(b && left.id===right.id)
-          const renderValue = (record:RecordValue, localityLabel: string, showUnit=false) => <td data-label={localityLabel}>
-            <span className={`cell-value ${record.status==='available'?'':'cell-status'}`}>{valueText(id,record)}</span>
+          const renderValue = (record:RecordValue, localityLabel: string, showUnit=false,other?:RecordValue,against?:string) => <td data-label={localityLabel}>
+            <Figure id={id} record={record} other={other} against={against}/>
             {record.denominator!==undefined && <small>n = {number.format(record.denominator)}</small>}
             {showUnit && <small>{record.name}</small>}
           </td>
           return <tr className="metric-row" key={id}>
-            <th scope="row">{label}<small>{labelYear(id,left.year)}{data.sources[source] && <> · <a href={data.sources[source].url} target="_blank" rel="noreferrer">Source<span className="sr-only"> for {label}</span></a></>}</small></th>
-            {renderValue(left,a?.name || 'Virginia',Boolean(a))}{b && <>{renderValue(right,b.name,true)}<td data-label="Difference (B − A)"><span className={shared?'cell-status':'cell-value'}>{difference(id,left,right)}</span></td></>}{a && renderValue(state,'Virginia')}
+            <th scope="row">{label}{id==="attendance" && " (lower is better)"}<small>{labelYear(id,left.year)}{data.sources[source] && <> · <a href={data.sources[source].url} target="_blank" rel="noreferrer">Source<span className="sr-only"> for {label}</span></a></>}</small></th>
+            {renderValue(left,a?.name || 'Virginia',Boolean(a),a?right:undefined,b?.name||'Virginia')}
+            {b && renderValue(right,b.name,true,left,a?.name)}
+            {a && renderValue(state,'Virginia',false,b?undefined:left,a.name)}
           </tr>
         })}
       </tbody>)}
@@ -164,6 +172,12 @@ export function Methods({data}: {data:Dataset}) {
         <dt>Statewide benchmark</dt><dd>Use the published statewide figure where present. The poverty benchmark combines the successfully matched Census district counts. The population counted for college enrollment is limited to eligible diploma recipients.</dd>
         <dt>Scenario</dt><dd>Weights are applied to one hypothetical state increment. Whole-dollar results use largest remainders to reconcile to the scenario budget. The need-weighted rule uses Census poverty as an illustrative input.</dd>
       </dl></section></div>
+    <section className="panel method-panel"><h2>Spending and outcomes</h2>
+      <dl><dt>What is compared?</dt><dd>Grade 3 reading in the latest matched county year is the primary early literacy indicator. Other views are exploratory. Each reporting division contributes one point. The county view uses primary systems, including joint divisions. The statewide view adds independent systems and separately reporting towns. Missing, suppressed, invalid and unmatched records are excluded. CTE counts depend on system size.</dd>
+      <dt>How is the relationship measured?</dt><dd>Pair nominal operating spending per pupil with rates from the school year ending in the same fiscal year. College entry follows eligible graduates for 16 months. Pearson r divides centered cross-products by the geometric mean of the two centered sums of squares. The line is a least-squares fit. A negative association with absenteeism means higher spending coincides with lower absence rates.</dd>
+      <dt>When is a result significant?</dt><dd>Test zero population correlation using two tails of Student’s t at r × √((n − 2)/(1 − r²)), with n − 2 degrees of freedom. Use raw p below 0.05 for the primary question. For exploration, Holm adjusts across all valid outcome, period and geography combinations including the primary test. Sort p-values ascending, multiply by the remaining test count and take the running maximum capped at one. Individual 95% intervals use tanh(atanh(r) ± 1.96/√(n − 3)).</dd>
+      <dt>What could affect interpretation?</dt><dd>These data approach full coverage. Model-based tests assume independent divisions and approximate bivariate normality. Geography, outliers, small systems, poverty, regional costs, compensatory aid, missing results and rounded test scores without test denominators complicate inference. Annual spending cannot capture cumulative investment. Significance alone says little about practical importance.</dd></dl>
+    </section>
     <section className="panel method-panel evidence"><h2>What funding comparisons can tell us</h2><p>Differences in funding and outcomes help identify places for closer review. Local fiscal capacity, enrollment and student need influence those differences. A credible estimate of funding’s effect requires a separate study of an actual policy change and enough follow-up.</p><div className="evidence-links"><a href="https://jlarc.virginia.gov/landing-2023-virginias-k-12-funding-formula.asp">Virginia funding formula study <Icon name="external" size={14}/></a><a href="https://www.nationalacademies.org/read/25389/chapter/2">Educational outcome measures <Icon name="external" size={14}/></a><a href="https://www.aeaweb.org/articles?id=10.1257/app.20220279">School spending evidence <Icon name="external" size={14}/></a></div></section>
     <section className="panel method-panel evidence"><details><summary><strong>Metric definitions</strong></summary><dl className="dictionary">{metricList.map(metric=><div key={metric.id}><dt>{metric.label}</dt><dd>{metric.definition}</dd></div>)}</dl></details></section>
   </div>

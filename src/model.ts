@@ -96,13 +96,23 @@ export function yearsFor(data: Dataset, id: MetricId) {
   return [...new Set(Object.values(data.divisions).flatMap(division => Object.keys(division.observations[id] || {})))].sort().reverse()
 }
 
-export function difference(metric: MetricId, a: RecordValue, b: RecordValue) {
-  if (a.id === b.id) return 'Shared result'
-  if (a.year !== b.year) return 'Different years'
-  if (a.status !== 'available' || b.status !== 'available' || a.value === undefined || b.value === undefined) return '—'
-  const value = b.value - a.value
-  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
-  return metrics[metric].format === 'percent' ? `${sign}${number.format(Math.abs(value))} pp` : `${sign}${formatValue(metric, Math.abs(value))}`
+const polarity:Record<MetricId,number>={
+  spending:1,total:1,local:1,state:1,federal:1,reading:1,math:1,graduation:1,
+  postsecondary:1,attendance:-1,credentials:0,enrollment:0,poverty:0,lci:0
+}
+export function comparison(id:MetricId, self:RecordValue, other?:RecordValue){
+  if(!other || self.status!=='available'||other.status!=='available'||self.value===undefined||other.value===undefined||
+    !Number.isFinite(self.value)||!Number.isFinite(other.value)) return {}
+  if(self.year!==other.year) return {reason:'Different years'}
+  if(self.id===other.id) return {reason:'Shared result'}
+  const format=metrics[id].format
+  const scale=format==='index'?10000:format==='percent'||format==='count'?10:1
+  const rounded=(x:number)=>Number(formatValue(id,x).replace(/[$,%]/g,''))
+  const gap=(Math.round(rounded(self.value)*scale)-Math.round(rounded(other.value)*scale))/scale
+  const sign=gap>0?'+':gap<0?'−':''
+  const magnitude=format==='percent'?number.format(Math.abs(gap))+' pp':formatValue(id,Math.abs(gap))
+  const score=polarity[id]*gap
+  return {gap,text:sign+magnitude,tone:score>0?'gain':score<0?'loss':'neutral'}
 }
 
 const clean = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()

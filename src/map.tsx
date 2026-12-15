@@ -1,4 +1,5 @@
-import { useId, useMemo, useState } from 'react'
+import { useMapView } from './useMapView'
+import { useId, useMemo } from 'react'
 import { geoConicConformal, geoPath } from 'd3-geo'
 import type { FeatureCollection, Geometry } from 'geojson'
 import { formatValue, metrics, money, statusText, type MetricId, type Place } from './model'
@@ -21,9 +22,9 @@ export function StateMap({ geography, places, data, scaleValues, metric, activeA
   geography: Boundary; places: Place[]; data: Record<string,MapDatum>; scaleValues: Record<string,MapDatum>; metric: MetricId;
   activeA?: string; activeB?: string; picking: boolean; onPick: (id: string) => void; year: string;
 }) {
-  const [hover,setHover] = useState<string>()
+  const {view,hover,setHover,events,dragging,shift,zoomBy,reset}=useMapView()
   const pattern = useId()
-  const [zoom,setZoom] = useState(1)
+  const zoom=view.k
   const placeById = useMemo(() => Object.fromEntries(places.map(place => [place.id,place])),[places])
   const paths = useMemo(() => {
     const projection = geoConicConformal().parallels([36.75,39]).rotate([79.2,0]).fitExtent([[28,24],[836,416]],geography)
@@ -54,13 +55,13 @@ export function StateMap({ geography, places, data, scaleValues, metric, activeA
       <span className="quiet-tag">{year}</span>
     </div>
     <div className="map-surface">
-      <div className="map-location"><span className="map-dot"/> Virginia</div>
-      <svg className="state-map" viewBox="0 0 865 440" role="img" aria-label={`${metrics[metric].label} by Virginia locality. Use the locality search for keyboard selection.`} onPointerLeave={() => setHover(undefined)}>
+      <div className="map-location"><span className="map-dot"/> Virginia{zoom>1 && " · Drag to move"}</div>
+      <svg className={'state-map'+(zoom>1?' zoomed':'')+(dragging?' moving':'')} viewBox="0 0 865 440" role="img" aria-label={`${metrics[metric].label} by Virginia locality. Use the locality search for keyboard selection.`} {...events}>
         <defs><pattern id={pattern} width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#eee7d8"/><path d="M0 5 5 0" stroke="#aa9270" strokeWidth="1"/></pattern></defs>
-        <g transform={`translate(${432*(1-zoom)} ${220*(1-zoom)}) scale(${zoom})`}>
+        <g transform={`translate(${view.x} ${view.y}) scale(${zoom})`}>
           {paths.areas.map(area => <path key={area.id} data-locality={area.id} data-testid={`map-${area.id}`} d={area.path || ''} fill={fill(area.id)}
             stroke={hover === area.id ? '#172e2e' : '#f9faf1'} strokeWidth={hover === area.id ? 1.8 : 0.85} vectorEffect="non-scaling-stroke" className="county-shape"
-            onPointerEnter={() => setHover(area.id)} onClick={() => onPick(area.id)}>
+            onPointerEnter={() => !dragging && setHover(area.id)} onClick={() => onPick(area.id)}>
             <title>{placeById[area.id]?.name}</title>
           </path>)}
           <g className="map-labels" aria-hidden="true">{paths.labels.map(({name,point}) => <g key={name} transform={`translate(${point.join(' ')})`}>
@@ -78,11 +79,15 @@ export function StateMap({ geography, places, data, scaleValues, metric, activeA
           })}
         </g>
       </svg>
-      <div className="map-tools" aria-label="Map zoom controls">
-        <button type="button" aria-label="Zoom in" onClick={() => setZoom(value=>Math.min(1.65,value+0.22))} disabled={zoom>=1.65}>+</button>
-        <button type="button" aria-label="Zoom out" onClick={() => setZoom(value=>Math.max(1,value-0.22))} disabled={zoom<=1}>−</button>
-      </div>
       <div className="map-tooltip" aria-hidden="true">{hovered && hoveredDatum && <><strong>{hovered.name}</strong><span>{hoveredDatum.value === undefined ? statusText[hoveredDatum.status as keyof typeof statusText] : formatValue(metric,hoveredDatum.value)}</span></>}</div>
+    </div>
+    <div className="map-tools" role="group" aria-label="Map controls">
+      {zoom>1 && ([['left','←',90,0],['up','↑',0,65],['down','↓',0,-65],['right','→',-90,0]] as const).map(([name,arrow,dx,dy])=>
+        <button key={name} type="button" aria-label={'Pan '+name} onClick={()=>shift(dx,dy)}
+          disabled={dx>0?view.x>=0:dx<0?view.x<=865*(1-zoom):dy>0?view.y>=0:view.y<=440*(1-zoom)}>{arrow}</button>)}
+      <button type="button" aria-label="Reset map view" onClick={reset} disabled={zoom<=1}>↺</button>
+      <button type="button" aria-label="Zoom out" onClick={()=>zoomBy(-.22)} disabled={zoom<=1}>−</button>
+      <button type="button" aria-label="Zoom in" onClick={()=>zoomBy(.22)} disabled={zoom>=1.65}>+</button>
     </div>
     <div className="map-footer">
       <div className="legend" aria-label={`Map scale ${thresholds.map(label).join(', ')}`}>

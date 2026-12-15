@@ -30,12 +30,12 @@ test('joint and suppressed results remain distinct in the comparison', async ({p
   await expect(page.getByRole('heading',{name:'James City County and City of Williamsburg'})).toBeVisible()
   const table=page.getByRole('table',{name:'Values, reporting units and Virginia benchmarks for selected localities'})
   const joint=table.getByRole('row').filter({hasText:'College enrollment within 16 months'})
-  await expect(joint.getByText('Shared result')).toBeVisible()
+  await expect(joint.getByText('Shared result')).toHaveCount(2)
   await page.goto('/?a=51091&b=51017&metric=postsecondary&year=2023')
   const row=page.getByRole('table').getByRole('row').filter({hasText:'College enrollment within 16 months'})
   await expect(row.getByText('Suppressed',{exact:true})).toBeVisible()
   await expect(row.getByText('50%',{exact:true})).toBeVisible()
-  await expect(row.getByText('—',{exact:true})).toBeVisible()
+  await expect(row.locator('.delta')).toHaveCount(0)
 })
 
 test('mobile lookup works with the keyboard and scenarios reconcile', async ({page}) => {

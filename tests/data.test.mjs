@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { allocate, difference, financeKey, getRecord, searchPlaces, stateAmount } from '../src/model.ts'
+import { allocate, comparison, financeKey, getRecord, searchPlaces, stateAmount } from '../src/model.ts'
 
 const read = async file => JSON.parse(await readFile(new URL(`../public/data/${file}`,import.meta.url),'utf8'))
 const data = await read('dashboard.json')
@@ -28,7 +28,7 @@ test('historical actuals reconcile and jointly operated units are counted once',
   const fairfax=getRecord(data,place('51600'),'spending','2025')
   const county=getRecord(data,place('51059'),'spending','2025')
   assert.equal(fairfax.id,county.id)
-  assert.equal(difference('spending',county,fairfax),'Shared result')
+  assert.equal(comparison('spending',county,fairfax).reason,'Shared result')
   assert.equal(Math.round(stateAmount(data.funding['2025']['029'])/data.funding['2025']['029'].adm),5718)
   assert.equal(financeKey(place('51580'),'2022'),'107')
   assert.equal(financeKey(place('51580'),'2025'),'003')
@@ -49,8 +49,8 @@ test('published Lee outcomes and postsecondary cohorts preserve their definition
   assert.equal(bath.value,50)
   assert.equal(joint.numerator,538)
   assert.equal(joint.denominator,839)
-  assert.equal(difference('postsecondary',highland,bath),'—')
-  assert.equal(difference('reading',{...bath,id:'x',value:60},{...joint,id:'y',value:65}),'+5 pp')
+  assert.equal(comparison('postsecondary',highland,bath).gap,undefined)
+  assert.equal(comparison('reading',{...joint,id:'y',value:65},{...bath,id:'x',value:60}).text,'+5 pp')
   const lexington=place('51678')
   assert.equal(getRecord(data,lexington,'graduation','2025').status,'not applicable')
   assert.equal(getRecord(data,undefined,'postsecondary','2023').numerator,56397)
