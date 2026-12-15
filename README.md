@@ -72,10 +72,25 @@ Source check for Lee County (052) found 22 candidates. The eight closest in orde
 
 ## Where to investigate
 
-The local Peer Comparison page uses a deterministic review rule for historical 2024–25 chronic absenteeism. See [Alleghany Highlands](https://schoolquality.virginia.gov/divisions/alleghany-highlands-public-schools) and the [VDOE definition](https://www.doe.virginia.gov/programs-services/student-services/attendance-school-engagement). For each division and school year use VDOE Absenteeism by Subgroup, All Students. Divide the count at 10% or above by the sum of that count and Below 10%, then multiply by 100. These counts are independent of finance ADM. Check source counts against bundled rates and compute from the counts before display rounding. Missing, inconsistent, invalid, suppressed or inapplicable results never become zeros.
+Peer Comparison screens four historical 2024–25 outcomes against one fixed roster. Exclude self, duplicates, suppressed, missing and invalid observations. For each outcome require at least five valid peers. Use [R-7 interpolation](https://d3js.org/d3-array/summarize#quantile) at (n − 1) × p on sorted rates for quartiles and median. Values are evaluated before display rounding.
 
-Use the same fixed roster as Peer Comparison. Exclude the target and duplicate IDs. Require five reporting peers, a gap of at least 5 percentage points above the peer median and a rate strictly above the 75th percentile. The cutoff is a project choice with no official or statistical significance. Following [D3 R-7](https://d3js.org/d3-array/summarize#quantile), interpolate at zero-based position (n − 1) × p for the 25th, 50th and 75th percentiles. Only an elevated finding triggers a predefined school and grade check. A gap does not identify a cause or justify a funding change.
+A division qualifies if its shortfall is at least five percentage points and its rate lies strictly beyond the unfavorable quartile. For chronic absenteeism, subtract the median from the division rate and require a rate above the 75th percentile. For grade 3 reading, grade 5 math and on-time graduation, subtract the division rate from the median and require a rate below the 25th percentile. Displayed gaps always use division minus median. The five-point threshold is a product choice without official or statistical significance.
 
-Only the audited 2023–24 and 2024–25 pair is used for persistence. Both years use the same all-student categories in the same division profiles. The same 131 reporting IDs appear in both annual finance files. These IDs represent reporting units, not independent verification of every geographic boundary. Recheck definitions and division reorganizations before a refresh, and invalidate affected period keys in investigation.ts if they change. Require at least five identical reporting IDs in the overlap and recompute both years on that intersection. Missing target rates or incompatible periods result in “Trend not assessed.” The standalone 2024–25 finding uses all available named peers.
+Rank qualifying findings by largest shortfall, then persistence, then greatest distance beyond the unfavorable quartile, then ascending metric ID. This ordering helps triage reviews. Equal percentage-point gaps may have different practical importance across outcomes. Spending is descriptive only. The checks are predefined and cannot establish causes.
 
-Of 131 divisions, 88 had enough reports, 43 had insufficient comparisons, 72 did not meet the rule and 16 were flagged. Twelve of the 16 met the rule in both years. For example, Alleghany Highlands reported 724 of 2,653 students in the upper absence category in 2024–25 (27.3%).
+Compare the same VDOE all-student series in 2023–24 and 2024–25. Use only identical reporting IDs with valid observations in both years and recalculate benchmarks for each year on that intersection. Require at least five common peers, stable reporting units and comparable definitions. Persistent means the rule held in both years. Current-year means only 2024–25. Missing or incompatible histories and flags that disappear on the common sample have no trend assessment.
+
+The audit checked both years in the same grade/subject Passed columns, the four-year division graduation series and the all-student absence counts (10% or above divided by both absence categories together). SOL rates are rounded in the source. Virginia retained the same [passing cut score](https://www.doe.virginia.gov/teaching-learning-assessment/student-assessment/cut-scores) during this period. Test content, student populations and [graduating cohorts](https://www.doe.virginia.gov/data-policy-funding/data-reports/statistics-reports/graduation-completion-dropout-postsecondary-data/virginia-cohort-reports-713) may differ. Persistence describes repeated relative flags, not individual growth. Matching division IDs in both finance files are a proxy for stable reporting boundaries. Recheck reorganizations and definitions before extending the years.
+
+### 2024–25 verification
+
+131 operating divisions screened. 88 had all four comparisons, 43 had insufficient peers, 37 had no qualifying gap, 51 had at least one and 25 had several. At least one gap persisted in 38 divisions. Counts below can overlap except in the priority column.
+
+| Outcome | Qualifying | Priority | Persistent |
+|---|---:|---:|---:|
+| Chronic absenteeism | 16 | 10 | 12 |
+| Grade 3 reading | 27 | 19 | 17 |
+| Grade 5 math | 29 | 18 | 18 |
+| On-time graduation | 10 | 4 | 6 |
+
+An independent recalculation using cached VDOE profiles and audited rosters reproduced all rankings. Examples include Alleghany Highlands (003), Accomack County (001), Amelia County (004) and Charlotte County (020). The application runs locally in the browser without an ML service.

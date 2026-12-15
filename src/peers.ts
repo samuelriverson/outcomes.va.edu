@@ -51,15 +51,15 @@ export function attendance(data:Dataset,id:string,year:string):Observation{
   return {...o,value:100*n/d}
 }
 
-export function observation(data:Dataset,id:string,key:Measure):Observation{
-  if(key==='attendance')return attendance(data,id,'2025')
+export function observation(data:Dataset,id:string,key:Measure,year="2025"):Observation{
+  if(key==='attendance')return attendance(data,id,year)
   if(key==='spending'){
-    const f=data.funding['2025'][id]
+    const f=data.funding[year]?.[id]
     if(f&&f.adm>0&&Number.isFinite(f.total/f.adm))return {value:f.total/f.adm}
   }else{
-    const o=data.divisions[id]?.observations[key]?.['2025']
+    const o=data.divisions[id]?.observations[key]?.[year]
     if(o?.status&&o.status!=='available')return {status:o.status}
-    if(o&&Number.isFinite(o.value))return o
+    if(o?.value!==undefined&&Number.isFinite(o.value)&&o.value>=0&&o.value<=100)return o
   }
   return {status:'unavailable'}
 }

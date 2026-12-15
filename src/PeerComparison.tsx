@@ -1,9 +1,11 @@
 import {useMemo,useState} from 'react'
 import {ComboBox,Input,Label,Button,Popover,ListBox,ListBoxItem} from 'react-aria-components'
-import {investigate,checks,cutoff} from './investigation'
+import {lazy,Suspense} from 'react'
 import {Icon} from './controls'
 import {formatValue,metrics,number,statusText,type Dataset,type Observation} from './model'
 import {coverage,describe,measures,observation,rules,summarize,type DivisionContext,type Measure} from './peers'
+
+const Investigation=lazy(()=>import('./InvestigationCard'))
 
 function Picker({units,target,choose}:{units:DivisionContext[];target:DivisionContext;choose:(id:string)=>void}){
   const [query,setQuery]=useState(target.name)
@@ -30,41 +32,6 @@ function poverty(u:DivisionContext){
   return u.poverty===undefined?'Unavailable':number.format(u.poverty)+'%'
 }
 
-function Investigation({data,target,peers}:{data:Dataset;target:DivisionContext;peers:DivisionContext[]}){
-  const r=investigate(data,target.id,peers.map(p=>p.id))
-  const rate=(v?:number)=>v===undefined?'—':formatValue('attendance',v)
-  const elevated=r.finding==='elevated'
-  const title=elevated?'Elevated chronic absenteeism':r.finding==='none'?'No gap met the review rule':'Not enough comparable data'
-  const why=r.finding==='insufficient'?
-    (r.rate===undefined?'The division rate was unavailable.':'At least '+rules.min+' peer reports are required.'):
-    elevated?'The rate was at least '+cutoff+' percentage points above the peer median and exceeded the peer 75th percentile.':
-    r.gap!<=0?'The division rate was at or below the peer median.':
-    r.gap!<cutoff?'The gap fell below the '+cutoff+' percentage point cutoff.':
-    'The rate did not exceed the peer 75th percentile.'
-  return <section className="panel investigation" aria-labelledby="investigation-title">
-    <header><h2 id="investigation-title">Where to investigate</h2><span>Chronic absenteeism · 2024–25</span></header>
-    <div className="review-grid" aria-live="polite">
-      <div><h3>Finding</h3><strong>{title}</strong>
-        <p>{r.trend==='unassessed'?'Trend not assessed.':r.trend==='persistent'?
-          'Persistent across 2023–24 and 2024–25 with the same '+r.overlap+' peers.':
-          'No two-year flag with the same '+r.overlap+' peers (2023–24 and 2024–25).'}</p>
-      </div>
-      <div><h3>Why this surfaced</h3>
-        {r.total?<p>{r.count} of {r.total} named peers reported.</p>:<p>No qualifying peer group.</p>}
-        <p>{why}</p>
-      </div>
-      <div><h3>First check</h3><p>{elevated?checks.attendance.elevated:'No check suggested.'}</p></div>
-    </div>
-    <dl>
-      <div><dt>Division rate</dt><dd>{rate(r.rate)}</dd></div>
-      <div><dt>Peer median</dt><dd>{rate(r.median)}</dd></div>
-      <div><dt>Middle 50% of peers</dt><dd>{r.q1===undefined?'—':rate(r.q1)+' – '+rate(r.q3)}</dd></div>
-      <div><dt>Gap in percentage points</dt><dd>{r.gap===undefined?'—':(r.gap>0?'+':'')+number.format(r.gap)}</dd></div>
-    </dl>
-    <footer><a href={data.divisions[target.id].url}>VDOE division profile</a> · <a href="#roster">Peer sources</a> · <a href="https://www.doe.virginia.gov/programs-services/student-services/attendance-school-engagement">Attendance definition</a></footer>
-  </section>
-}
-
 export function PeerComparison({data,id,choose,share,live}:{data:Dataset;id?:string;choose:(id:string)=>void;share:()=>void;live:string}){
   const {units,groups,matched}=useMemo(()=>coverage(data),[data])
   const group=groups.find(g=>g.target.id===id)??groups[0]
@@ -84,7 +51,7 @@ export function PeerComparison({data,id,choose,share,live}:{data:Dataset;id?:str
       <div><small>Year-end ADM · FY 2025</small><strong>{target.adm?number.format(target.adm):'Unavailable'}</strong></div>
       <div><small>School-age poverty estimate, 2024</small><strong>{poverty(target)}</strong></div>
     </div>
-    <Investigation data={data} target={target} peers={peers}/>
+    <Suspense fallback={<p role="status">Reviewing outcomes…</p>}><Investigation key={target.id} data={data} target={target} peers={peers}/></Suspense>
     <section className="panel peer-summary">
       <div className="panel-heading" aria-live="polite">
         <div><p className="small-label">Division {target.id}</p><h2>{target.name}</h2></div>

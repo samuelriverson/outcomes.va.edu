@@ -397,3 +397,25 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
  .investigation header,.investigation footer {padding-inline:14px}
  .investigation dd {font-size:16px}
 }
+.finding-title,.screening-head {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.finding-title {margin:12px 20px 0;padding:11px 14px;background:#173e3b;color:#fffef8;border-radius:6px}
+.finding-title h3 {font-size:18px;margin:0}
+.finding-title span,.screening-head span {font-size:13px;font-weight:550}
+.empty-review,.screening {padding:14px 20px 0}
+.screening h3,.empty-review h3 {font-size:16px;margin:0}
+.screening p,.empty-review p {font-size:13px;color:var(--muted);margin:4px 0 10px}
+.screening table {margin-bottom:16px;font-size:13px}
+.peer-page .screening :is(th,td) {padding:7px 10px}
+.screening button {background:transparent;text-align:left;color:#19584e;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.screening .review-selected {background:#eff5ec}
+.screening .review-selected th {box-shadow:inset 3px 0 #22665b}
+.screening button[aria-pressed=true] {font-weight:700}
+.screening td:nth-child(2) {white-space:nowrap}
+.screening dl {border-radius:6px}
+@media(max-width:760px){
+  .finding-title {margin:10px 14px 0}
+  .screening,.empty-review {padding:12px 14px 0}
+  .peer-page .screening :is(th,td) {padding:7px 5px;font-size:12px}
+  .screening button {min-height:40px}
+  .screening dl {padding:10px}
+}
