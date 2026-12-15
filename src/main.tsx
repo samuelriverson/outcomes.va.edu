@@ -4,6 +4,7 @@ import '@fontsource-variable/ibm-plex-sans'
 import './style.css'
 import { Icon, PlacePicker } from './controls'
 import { StateMap, type Boundary } from './map'
+import { ENABLE_SCENARIOS } from './features'
 import { Figure, DetailTable, Methods, Scenario, Snapshot, Trends } from './panels'
 import { formatValue, getRecord, isFinance, labelYear, metricList, metrics, money, number, schoolYear, statusText, yearsFor, type Dataset, type MetricId, type Place } from './model'
 
@@ -12,7 +13,12 @@ import {PeerComparison} from './PeerComparison'
 type View = 'peers' | 'explore' | 'scenarios' | 'methods'
 type Route = {division?:string;view:View; a?:string; b?:string; da?:string; db?:string; metric:MetricId; year:string}
 const assets = import.meta.env.BASE_URL + 'data/'
-const nav = [{key:'explore',label:'Explore',icon:'map'},{key:'peers',label:'Peer Comparison',icon:'compare'},{key:'scenarios',label:'Scenarios',icon:'sliders'},{key:'methods',label:'Data & methods',icon:'book'}] as const
+const nav = ([
+  {key:'explore',label:'Explore',icon:'map'},
+  {key:'peers',label:'Peer Comparison',icon:'compare'},
+  {key:'scenarios',label:'Scenarios',icon:'sliders'},
+  {key:'methods',label:'Data & methods',icon:'book'}
+] as const).filter(item=>ENABLE_SCENARIOS || item.key!=='scenarios')
 
 function routeFromUrl(data: Dataset): Route {
   const query = new URLSearchParams(location.search)
@@ -62,6 +68,7 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
   useEffect(()=>{
     const url=new URL(location.href)
     if(url.searchParams.get('view')==='correlation')url.searchParams.set('view','peers')
+    if(!ENABLE_SCENARIOS && url.searchParams.get('view')==='scenarios')url.searchParams.delete('view')
     for(const key of ['outcome','scope','period','mode'])url.searchParams.delete(key)
     if(route.division)url.searchParams.set('division',route.division)
     else url.searchParams.delete('division')
@@ -165,7 +172,7 @@ function App({data,geography}: {data:Dataset;geography:Boundary}) {
         <Trends data={data} a={a} b={b} id={route.metric} divisionA={route.da} divisionB={route.db}/>
       </>}
       {route.view==='peers' && <PeerComparison data={data} id={route.division||route.da||a?.division||route.db||b?.division} choose={division=>change({division})} share={share} live={live}/>}
-      {route.view==='scenarios'  && <Scenario data={data} a={a} b={b}/>}
+      {ENABLE_SCENARIOS && route.view==='scenarios' && <Scenario data={data} a={a} b={b}/>}
       {route.view==='methods' && <Methods data={data}/>}
     </main>
     <footer className="site-footer"><span>Virginia Education Data <span className="footer-sep">/</span> Independent public-data project</span><button type="button" onClick={()=>navigate('methods')}>Sources & definitions <Icon name="arrow" size={15}/></button></footer>

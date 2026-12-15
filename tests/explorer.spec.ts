@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { ENABLE_SCENARIOS } from '../src/features'
 
 test('search, compare from the map, restore URL and swap selections', async ({page}) => {
   await page.goto('/')
@@ -38,7 +39,20 @@ test('joint and suppressed results remain distinct in the comparison', async ({p
   await expect(row.locator('.delta')).toHaveCount(0)
 })
 
-test('mobile lookup works with the keyboard and scenarios reconcile', async ({page}) => {
+test('disabled Scenarios links open Explore on desktop and mobile', async ({page}) => {
+  test.skip(ENABLE_SCENARIOS)
+  for (const width of [1440,390]) {
+    await page.setViewportSize({width,height:900})
+    await page.goto('/?view=scenarios&a=51036')
+    await expect(page.locator('#snapshot-heading')).toHaveText('Charles City County')
+    await expect(page).toHaveURL(/\/\?a=51036$/)
+    await expect(page.locator('nav [aria-current="page"]')).toHaveText('Explore')
+    await expect(page.locator('nav button')).toHaveText(['Explore','Peer Comparison','Data & methods'])
+    await expect(page.locator('.scenarios, a[href*="view=scenarios"]')).toHaveCount(0)
+  }
+})
+
+test('mobile lookup works with the keyboard', async ({page}) => {
   await page.setViewportSize({width:390,height:844})
   await page.goto('/')
   const input=page.getByRole('combobox',{name:'Locality A'})
@@ -48,6 +62,12 @@ test('mobile lookup works with the keyboard and scenarios reconcile', async ({pa
   await expect(page.locator('#snapshot-heading')).toHaveText('City of Poquoson')
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390)
   if (process.env.DASHBOARD_SCREENSHOTS) await page.screenshot({path:'test-results/locality-mobile.png'})
+})
+
+test('mobile scenarios reconcile when enabled', async ({page}) => {
+  test.skip(!ENABLE_SCENARIOS)
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/')
   await page.getByRole('button',{name:'Scenarios',exact:true}).click()
   await page.getByRole('button',{name:'$25M',exact:true}).click()
   await page.getByRole('radio',{name:'By school-age poverty'}).check()
